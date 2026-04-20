@@ -1,46 +1,74 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Space_Grotesk, IBM_Plex_Mono } from "next/font/google";
+import Script from "next/script";
+
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"]
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-display",
+  weight: ["400", "500", "600", "700"]
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"]
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  weight: ["400", "500", "600"]
 });
 
 export const metadata: Metadata = {
-  title: "Stripe Backup Processor | Zero Downtime Payment Failover",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "https://stripe-backup-processor.com"),
+  title: {
+    default: "Stripe Backup Processor",
+    template: "%s | Stripe Backup Processor"
+  },
   description:
-    "Automatically activate Square, PayPal, and backup processors the moment Stripe account issues are detected.",
-  metadataBase: new URL("https://stripe-backup-processor.example.com"),
+    "Backup payment processor for Stripe account suspensions. Automatically switch to Square or PayPal and keep payment flow alive without manual firefighting.",
+  keywords: [
+    "Stripe suspension backup",
+    "payment processor failover",
+    "Square backup",
+    "PayPal backup",
+    "fintech reliability",
+    "revenue continuity"
+  ],
   openGraph: {
     title: "Stripe Backup Processor",
     description:
-      "Pre-configure payment failover so Stripe suspensions never stop checkout.",
+      "Automatically fail over from Stripe to pre-configured backup processors the moment account health degrades.",
     type: "website",
-    url: "/",
-    siteName: "Stripe Backup Processor"
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Stripe Backup Processor"
+      }
+    ]
   },
   twitter: {
     card: "summary_large_image",
     title: "Stripe Backup Processor",
     description:
-      "Revenue continuity platform for businesses that depend on Stripe."
+      "Deploy instant payment failover for Stripe suspensions. Keep checkout online with Square and PayPal backups.",
+    images: ["/opengraph-image"]
+  },
+  alternates: {
+    canonical: "/"
+  },
+  robots: {
+    index: true,
+    follow: true
   }
 };
 
-export default function RootLayout({
-  children
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>{children}</body>
+    <html lang="en" className="dark">
+      <body className={`${spaceGrotesk.variable} ${plexMono.variable} bg-[#0d1117] text-[#f3f8ff] antialiased`}>
+        <Script src="https://app.lemonsqueezy.com/js/lemon.js" strategy="afterInteractive" />
+        {children}
+      </body>
     </html>
   );
 }

@@ -1,56 +1,57 @@
-import { headers } from "next/headers";
+import type Stripe from "stripe";
 import { NextResponse } from "next/server";
-import Stripe from "stripe";
-import { processStripeRiskSignal } from "@/lib/stripe-monitor";
+
+import { runFailover, updateAccountHealth } from "@/lib/failover-engine";
+import { inferStripeHealthFromEvent, verifyStripeWebhook } from "@/lib/processors/stripe";
+import { routeEventToActiveProcessor } from "@/lib/webhook-manager";
+
+export const runtime = "nodejs";
+
+function parseStripeEvent(payload: string, signature: string | null): Stripe.Event {
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+  if (signature && webhookSecret) {
+    return verifyStripeWebhook(payload, signature, webhookSecret);
+  }
+
+  return JSON.parse(payload) as Stripe.Event;
+}
 
 export async function POST(request: Request) {
-  const body = await request.text();
-  const signature = (await headers()).get("stripe-signature");
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const signature = request.headers.get("stripe-signature");
+  const payload = await request.text();
 
   let event: Stripe.Event;
 
-  if (secret && signature) {
-    const stripeKey = process.env.STRIPE_SECRET_KEY;
-    if (!stripeKey) {
-      return NextResponse.json(
-        { message: "STRIPE_SECRET_KEY is required when webhook verification is enabled" },
-        { status: 500 }
-      );
+  try {
+    event = parseStripeEvent(payload, signature);
+  } catch {
+    return NextResponse.json({ error: "Invalid Stripe webhook signature or payload" }, { status: 400 });
+  }
+
+  const signal = inferStripeHealthFromEvent(event);
+
+  if (signal) {
+    await updateAccountHealth(signal.status, signal.reason, "stripe_webhook");
+
+    if (signal.status === "suspended") {
+      await runFailover("stripe_suspension", signal.reason);
     }
 
-    try {
-      const stripe = new Stripe(stripeKey, {
-        apiVersion: "2025-08-27.basil"
-      });
-      event = stripe.webhooks.constructEvent(body, signature, secret);
-    } catch (error) {
-      return NextResponse.json(
-        {
-          message: "Webhook signature verification failed",
-          error: error instanceof Error ? error.message : "Unknown error"
-        },
-        { status: 400 }
-      );
+    if (signal.status === "healthy") {
+      await runFailover("stripe_recovery", signal.reason, "stripe");
     }
-  } else {
-    try {
-      event = JSON.parse(body) as Stripe.Event;
-    } catch {
-      return NextResponse.json({ message: "Invalid webhook payload" }, { status: 400 });
+
+    if (signal.status === "degraded") {
+      await runFailover("health_check", signal.reason);
     }
   }
 
-  if (event.type === "account.updated") {
-    const account = event.data.object as Stripe.Account;
-    const result = await processStripeRiskSignal({
-      disabledReason: account.requirements?.disabled_reason || null,
-      payoutsEnabled: account.payouts_enabled,
-      chargesEnabled: account.charges_enabled
-    });
+  await routeEventToActiveProcessor(event.type, "Stripe webhook processed for routing continuity.");
 
-    return NextResponse.json({ received: true, result });
-  }
-
-  return NextResponse.json({ received: true, ignored: event.type });
+  return NextResponse.json({
+    received: true,
+    eventType: event.type,
+    healthSignal: signal
+  });
 }

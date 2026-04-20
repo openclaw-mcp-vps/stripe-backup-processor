@@ -11,23 +11,25 @@ NICHE: fintech-tools
 PRICE: $$19/mo
 
 ARCHITECTURE SPEC:
-A Next.js SaaS platform that pre-configures backup payment processors and monitors Stripe account health. When Stripe suspensions are detected, it automatically switches payment flows to backup processors with zero manual intervention.
+A Next.js application that monitors Stripe account health via webhooks and automatically switches payment processing to pre-configured backup processors (Square, PayPal) when suspensions are detected. Uses a dashboard to manage multiple payment processor configurations and provides real-time failover with webhook routing.
 
 PLANNED FILES:
+- app/page.tsx
 - app/dashboard/page.tsx
 - app/api/stripe/webhook/route.ts
-- app/api/backup-processors/route.ts
-- app/api/health-check/route.ts
-- app/api/lemonsqueezy/webhook/route.ts
+- app/api/processors/route.ts
+- app/api/failover/route.ts
 - components/ProcessorSetup.tsx
 - components/HealthMonitor.tsx
-- components/PaymentSwitch.tsx
-- lib/stripe-monitor.ts
-- lib/backup-processors.ts
-- lib/payment-router.ts
+- components/PaymentRouter.tsx
+- lib/processors/stripe.ts
+- lib/processors/square.ts
+- lib/processors/paypal.ts
+- lib/failover-engine.ts
 - lib/webhook-manager.ts
+- types/processors.ts
 
-DEPENDENCIES: next, tailwindcss, stripe, square, @paypal/checkout-server-sdk, @lemonsqueezy/lemonsqueezy.js, prisma, @prisma/client, zod, react-hook-form, lucide-react, recharts, cron, node-cron
+DEPENDENCIES: next, tailwindcss, stripe, squareup, @paypal/checkout-server-sdk, prisma, @prisma/client, zod, react-hook-form, @hookform/resolvers, lucide-react, recharts, date-fns
 
 REQUIREMENTS:
 - Next.js 15 with App Router (app/ directory)
@@ -67,8 +69,3 @@ After creating all files:
 
 Do NOT use placeholder text. Write real, helpful content for the landing page
 and the tool itself. The tool should actually work and provide value.
-
-
-PREVIOUS ATTEMPT FAILED WITH:
-Codex timed out after 600s
-Please fix the above errors and regenerate.

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Activity } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { format } from "date-fns";
+import { ActivitySquare } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -11,116 +12,120 @@ import {
   XAxis,
   YAxis
 } from "recharts";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-interface HealthResponse {
-  status: "ok" | "degraded";
-  stripeHealthy: boolean;
-  activeProcessorId: string | null;
-  lastSwitchReason: string | null;
-  lastSwitchAt: string | null;
-  uptimeScore: number;
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { AccountHealth, HealthSnapshot } from "@/types/processors";
+
+interface HealthMonitorProps {
+  initialHistory: HealthSnapshot[];
+  initialAccountHealth: AccountHealth;
 }
 
-export function HealthMonitor() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
+const healthScale: Record<AccountHealth, number> = {
+  suspended: 0,
+  degraded: 1,
+  healthy: 2
+};
+
+const statusLabel: Record<number, string> = {
+  0: "Suspended",
+  1: "Degraded",
+  2: "Healthy"
+};
+
+export function HealthMonitor({ initialHistory, initialAccountHealth }: HealthMonitorProps) {
+  const [history, setHistory] = useState<HealthSnapshot[]>(initialHistory);
+  const [accountHealth, setAccountHealth] = useState<AccountHealth>(initialAccountHealth);
 
   useEffect(() => {
-    let mounted = true;
-    const history: Array<{ minute: string; uptime: number }> = [];
+    const controller = new AbortController();
+    let interval: NodeJS.Timeout | null = null;
 
-    async function poll() {
-      const response = await fetch("/api/health-check");
-      const data = (await response.json()) as HealthResponse;
+    const load = async () => {
+      const response = await fetch("/api/failover", { method: "GET", signal: controller.signal });
+      if (!response.ok) return;
+      const payload = (await response.json()) as {
+        healthHistory: HealthSnapshot[];
+        accountHealth: AccountHealth;
+      };
+      setHistory(payload.healthHistory);
+      setAccountHealth(payload.accountHealth);
+    };
 
-      if (!mounted) {
-        return;
-      }
-
-      history.push({
-        minute: new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit"
-        }),
-        uptime: data.uptimeScore
-      });
-
-      if (history.length > 12) {
-        history.shift();
-      }
-
-      setHealth({ ...data, history: [...history] } as HealthResponse & { history: typeof history });
-    }
-
-    void poll();
-    const id = setInterval(() => {
-      void poll();
-    }, 15000);
+    load();
+    interval = setInterval(load, 12000);
 
     return () => {
-      mounted = false;
-      clearInterval(id);
+      controller.abort();
+      if (interval) clearInterval(interval);
     };
   }, []);
 
-  if (!health) {
-    return null;
-  }
+  const chartData = useMemo(
+    () =>
+      history.slice(-24).map((entry) => ({
+        time: format(new Date(entry.timestamp), "HH:mm"),
+        value: healthScale[entry.status],
+        reason: entry.reason
+      })),
+    [history]
+  );
 
-  const chartData = (health as HealthResponse & {
-    history: Array<{ minute: string; uptime: number }>;
-  }).history;
+  const latest = history[history.length - 1];
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Activity size={18} />
+          <ActivitySquare className="h-5 w-5 text-[#9cd2ff]" />
           Stripe Health Monitor
         </CardTitle>
+        <CardDescription>Webhook-driven health signals translated into failover-ready account status.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap gap-3">
-          <Badge variant={health.stripeHealthy ? "success" : "danger"}>
-            Stripe {health.stripeHealthy ? "healthy" : "risk detected"}
+      <CardContent className="space-y-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge
+            variant={
+              accountHealth === "healthy" ? "success" : accountHealth === "degraded" ? "warning" : "danger"
+            }
+          >
+            Current status: {accountHealth}
           </Badge>
-          <Badge variant="default">Uptime score: {health.uptimeScore}%</Badge>
-          {health.activeProcessorId ? (
-            <Badge variant="warning">Active backup: {health.activeProcessorId}</Badge>
-          ) : (
-            <Badge variant="success">Routing on Stripe</Badge>
-          )}
+          {latest ? (
+            <span className="text-sm text-[#9eb1c3]">
+              Last update {format(new Date(latest.timestamp), "MMM d, HH:mm")}: {latest.reason}
+            </span>
+          ) : null}
         </div>
 
-        {health.lastSwitchReason ? (
-          <p className="text-sm text-amber-300">
-            Last failover: {health.lastSwitchReason} at {health.lastSwitchAt}
-          </p>
-        ) : (
-          <p className="text-sm text-zinc-400">No failovers triggered in this cycle.</p>
-        )}
-
-        <div className="h-56 w-full rounded-lg border border-zinc-800 p-3">
+        <div className="h-64 rounded-lg border border-[#2b3b4c] bg-[#0d141d] p-3">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData}>
+            <AreaChart data={chartData} margin={{ top: 10, right: 8, left: -20, bottom: 0 }}>
               <defs>
-                <linearGradient id="uptime" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.5} />
-                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                <linearGradient id="healthGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#88edc3" stopOpacity={0.65} />
+                  <stop offset="95%" stopColor="#88edc3" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid stroke="#262626" strokeDasharray="3 3" />
-              <XAxis dataKey="minute" stroke="#a1a1aa" />
-              <YAxis domain={[85, 100]} stroke="#a1a1aa" />
-              <Tooltip />
-              <Area
-                type="monotone"
-                dataKey="uptime"
-                stroke="#3b82f6"
-                fillOpacity={1}
-                fill="url(#uptime)"
+              <CartesianGrid stroke="#223245" strokeDasharray="3 3" />
+              <XAxis dataKey="time" stroke="#7f96aa" fontSize={12} />
+              <YAxis
+                stroke="#7f96aa"
+                fontSize={12}
+                domain={[0, 2]}
+                ticks={[0, 1, 2]}
+                tickFormatter={(value) => statusLabel[value]}
               />
+              <Tooltip
+                contentStyle={{
+                  background: "#0f1620",
+                  border: "1px solid #2b3b4c",
+                  color: "#f3f8ff"
+                }}
+                formatter={(value: number) => statusLabel[value]}
+              />
+              <Area type="monotone" dataKey="value" stroke="#88edc3" fill="url(#healthGradient)" strokeWidth={2} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

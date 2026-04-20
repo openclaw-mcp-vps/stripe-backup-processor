@@ -2,88 +2,68 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Script from "next/script";
+
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 export function AccessGate() {
   const router = useRouter();
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [isError, setIsError] = useState(false);
 
-  const storeId = process.env.NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID;
-  const productId = process.env.NEXT_PUBLIC_LEMON_SQUEEZY_PRODUCT_ID;
-
-  async function unlock() {
+  const unlockDashboard = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setLoading(true);
     setMessage(null);
+    setIsError(false);
 
     const response = await fetch("/api/access", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json"
+      },
       body: JSON.stringify({ email })
     });
 
-    const data = (await response.json()) as { message?: string; ok?: boolean };
+    const result = (await response.json()) as { error?: string };
 
-    setLoading(false);
-
-    if (!response.ok || !data.ok) {
-      setMessage(data.message || "Access not found yet. Complete checkout first.");
+    if (!response.ok) {
+      setIsError(true);
+      setMessage(result.error ?? "Unable to unlock dashboard.");
+      setLoading(false);
       return;
     }
 
+    setMessage("Access granted. Opening your failover dashboard...");
+    setLoading(false);
     router.push("/dashboard");
     router.refresh();
-  }
-
-  function openLemonCheckout() {
-    if (!storeId || !productId) {
-      setMessage("Set Lemon Squeezy Store and Product IDs in env variables first.");
-      return;
-    }
-
-    const checkoutUrl = `https://app.lemonsqueezy.com/checkout/buy/${productId}?embed=1&logo=0&store=${storeId}`;
-    const anchor = document.createElement("a");
-    anchor.href = checkoutUrl;
-    anchor.className = "lemonsqueezy-button";
-    anchor.style.display = "none";
-    document.body.append(anchor);
-    anchor.click();
-    anchor.remove();
-  }
+  };
 
   return (
-    <>
-      <Script src="https://app.lemonsqueezy.com/js/lemon.js" strategy="afterInteractive" />
-      <Card className="w-full border-blue-500/30 bg-blue-500/5">
-        <CardHeader>
-          <CardTitle>Activate Instant Failover Access - $19/mo</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-zinc-300">
-            Complete checkout with Lemon Squeezy, then unlock your dashboard using
-            the same billing email.
-          </p>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Button onClick={openLemonCheckout} className="sm:w-auto">
-              Open Checkout Overlay
-            </Button>
-            <Input
-              type="email"
-              placeholder="Billing email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-            <Button onClick={unlock} variant="secondary" disabled={loading || !email}>
-              {loading ? "Verifying..." : "Unlock Dashboard"}
-            </Button>
-          </div>
-          {message ? <p className="text-sm text-amber-300">{message}</p> : null}
-        </CardContent>
-      </Card>
-    </>
+    <form onSubmit={unlockDashboard} className="space-y-3">
+      <label htmlFor="access-email" className="block text-sm font-medium text-[#b7c7d8]">
+        Already purchased? Enter billing email to unlock dashboard
+      </label>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Input
+          id="access-email"
+          type="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          placeholder="founder@company.com"
+          className="sm:max-w-md"
+        />
+        <Button type="submit" variant="secondary" disabled={loading}>
+          {loading ? "Checking purchase..." : "Unlock Dashboard"}
+        </Button>
+      </div>
+      {message ? (
+        <p className={`text-sm ${isError ? "text-[#ff9f9f]" : "text-[#88edc3]"}`}>{message}</p>
+      ) : null}
+    </form>
   );
 }

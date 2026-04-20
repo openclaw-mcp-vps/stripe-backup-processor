@@ -1,40 +1,40 @@
-import crypto from "node:crypto";
-import { readJsonFile, writeJsonFile } from "@/lib/storage";
+import { withState } from "@/lib/store";
+import type { ProcessorConfig } from "@/types/processors";
+import { createWebhookLog } from "@/lib/store";
 
-interface WebhookConfig {
-  processorId: string;
-  endpoint: string;
-  secret: string;
-  configuredAt: string;
+function buildProcessorWebhookUrl(processor: ProcessorConfig): string {
+  if (processor.webhookUrl) return processor.webhookUrl;
+  if (processor.type === "stripe") return "/api/stripe/webhook";
+  if (processor.type === "square") return "/api/square/webhook";
+  return "/api/paypal/webhook";
 }
 
-interface WebhookState {
-  webhooks: WebhookConfig[];
+export async function syncWebhookTargets(baseUrl: string) {
+  return withState((state) => {
+    state.processors = state.processors.map((processor) => ({
+      ...processor,
+      webhookUrl: `${baseUrl}${buildProcessorWebhookUrl(processor)}`,
+      updatedAt: new Date().toISOString()
+    }));
+
+    return state.processors;
+  });
 }
 
-const DEFAULT_WEBHOOKS: WebhookState = {
-  webhooks: []
-};
-
-export async function ensureWebhookConfiguration(processorId: string) {
-  const state = await readJsonFile<WebhookState>(
-    "webhooks.json",
-    DEFAULT_WEBHOOKS
-  );
-
-  const existing = state.webhooks.find((item) => item.processorId === processorId);
-  if (existing) {
-    return existing;
-  }
-
-  const webhook: WebhookConfig = {
-    processorId,
-    endpoint: `/api/backup-processors?processor=${processorId}`,
-    secret: crypto.randomUUID(),
-    configuredAt: new Date().toISOString()
-  };
-
-  state.webhooks.push(webhook);
-  await writeJsonFile("webhooks.json", state);
-  return webhook;
+export async function routeEventToActiveProcessor(eventType: string, notes: string) {
+  await withState((state) => {
+    const active = state.processors.find((processor) => processor.id === state.activeProcessorId) ?? null;
+    const delivered = Boolean(active?.enabled);
+    state.webhookDispatchLog.push(
+      createWebhookLog(
+        eventType,
+        active?.id ?? null,
+        delivered,
+        delivered
+          ? `Delivered to ${active?.name ?? "unknown"}. ${notes}`
+          : `No active processor available. ${notes}`
+      )
+    );
+    state.lastWebhookEventAt = new Date().toISOString();
+  });
 }
