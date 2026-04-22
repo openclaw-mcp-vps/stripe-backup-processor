@@ -1,16 +1,19 @@
-import { clsx, type ClassValue } from "clsx";
+import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function maskSecret(value?: string) {
-  if (!value) return "Not set";
-  if (value.length <= 8) return "••••••••";
-  return `${value.slice(0, 4)}••••${value.slice(-4)}`;
-}
+export function formatUtcDate(value: string | null) {
+  if (!value) {
+    return "No signal yet";
+  }
 
-export function toTitleCase(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1);
+  const date = new Date(value);
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC"
+  }).format(date);
 }

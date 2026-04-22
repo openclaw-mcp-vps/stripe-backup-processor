@@ -1,162 +1,174 @@
-import { AlertOctagon, ArrowRight, BadgeCheck, ShieldCheck, Zap } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Bolt, ShieldAlert, Wallet } from "lucide-react";
+import { cookies } from "next/headers";
 
-import { AccessGate } from "@/components/AccessGate";
-import { LemonCheckout } from "@/components/LemonCheckout";
-import { Badge } from "@/components/ui/badge";
+import { PurchaseUnlockForm } from "@/components/PurchaseUnlockForm";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { buildLemonCheckoutUrl } from "@/lib/lemon";
+import { ACCESS_COOKIE_NAME, hasPaidAccess } from "@/lib/access-control";
 
-const faq = [
+const faqItems = [
   {
-    question: "How does automatic failover trigger when Stripe suspends?",
+    question: "How does failover activate when Stripe risk appears?",
     answer:
-      "Stripe webhook events are monitored continuously. If charges or payouts are disabled, the failover engine instantly switches your active processor to the highest-priority healthy backup and logs the transition."
+      "Stripe webhooks stream into the monitor every few seconds. If suspension or degraded account signals are detected, routing immediately shifts to your highest-priority ready backup processor."
   },
   {
-    question: "Which backup processors are supported?",
+    question: "Do I need to manually reconfigure checkout during an incident?",
     answer:
-      "Out of the box, you can configure Square and PayPal. You can also stack multiple backup accounts and set deterministic priority order for routing."
+      "No. You pre-register backup processor credentials, webhook targets, and routing priority once. During an incident the router follows that plan automatically."
   },
   {
-    question: "Do I need to manually switch back after Stripe is restored?",
+    question: "Who is this built for?",
     answer:
-      "No. Recovery events trigger an automatic route-back to Stripe primary if your account health returns to healthy and Stripe remains enabled in your dashboard."
+      "Founders and e-commerce operators processing more than $10K monthly through Stripe, especially marketplace, cross-border, and compliance-sensitive businesses."
   },
   {
-    question: "How is access controlled after checkout?",
+    question: "What does the $19/mo include?",
     answer:
-      "Lemon Squeezy purchase webhooks mark your billing email as paid. You unlock the dashboard once, then a secure httpOnly cookie keeps access active across sessions."
+      "Continuous Stripe health checks, backup processor orchestration, route simulation, and operational dashboard access for your team."
   }
 ];
 
-export default function HomePage() {
-  const checkoutUrl = buildLemonCheckoutUrl();
+export default async function HomePage() {
+  const cookieStore = await cookies();
+  const accessEmail = cookieStore.get(ACCESS_COOKIE_NAME)?.value;
+  const unlocked = accessEmail ? await hasPaidAccess(accessEmail) : false;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-20 px-6 pb-20 pt-8 sm:px-10 lg:px-12">
-      <section className="rounded-2xl border border-[#273445] bg-[#101924]/90 p-8 shadow-[0_0_80px_rgba(20,84,106,0.25)] sm:p-12">
-        <Badge className="mb-5 w-fit" variant="warning">
-          Fintech Tools · Revenue Guardrail
-        </Badge>
-        <h1 className="max-w-4xl text-4xl font-bold leading-tight text-[#f8fbff] sm:text-5xl lg:text-6xl">
-          Backup payment processor for Stripe account suspensions.
-        </h1>
-        <p className="mt-6 max-w-3xl text-lg text-[#b7c7d8] sm:text-xl">
-          Stripe suspensions can cut off revenue overnight. Stripe Backup Processor pre-configures Square and PayPal failover so checkout stays live the moment Stripe risk events hit.
-        </p>
-        <div className="mt-8 flex flex-wrap items-center gap-4 text-sm text-[#9eb1c3]">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#2d3f53] px-3 py-1">
-            <ShieldCheck className="h-4 w-4 text-[#88edc3]" />
-            Instant Processor Switching
-          </span>
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#2d3f53] px-3 py-1">
-            <Zap className="h-4 w-4 text-[#ffd166]" />
-            Webhook Continuity Routing
-          </span>
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#2d3f53] px-3 py-1">
-            <BadgeCheck className="h-4 w-4 text-[#9cd2ff]" />
-            Built for $10K+/mo Stripe Businesses
-          </span>
-        </div>
-        <div className="mt-9 flex flex-col gap-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <LemonCheckout checkoutUrl={checkoutUrl} />
+    <main className="pb-20">
+      <section className="mx-auto max-w-6xl px-6 pt-10 sm:pt-14">
+        <nav className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 backdrop-blur">
+          <p className="text-sm font-semibold tracking-wide text-slate-200">stripe-backup-processor</p>
+          <div className="flex items-center gap-2">
+            {unlocked ? (
+              <Link href="/dashboard">
+                <Button size="sm">Open Dashboard</Button>
+              </Link>
+            ) : null}
             <a
-              href="#pricing"
-              className="inline-flex items-center gap-2 text-sm font-medium text-[#b7c7d8] transition hover:text-[#f3f8ff]"
+              href={process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK}
+              className="inline-flex h-9 items-center rounded-md bg-emerald-500 px-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
             >
-              See what&apos;s included <ArrowRight className="h-4 w-4" />
+              Buy for $19/mo
             </a>
           </div>
-          <AccessGate />
+        </nav>
+      </section>
+
+      <section className="mx-auto grid max-w-6xl gap-8 px-6 pt-12 lg:grid-cols-[1.1fr_0.9fr] lg:pt-20">
+        <div>
+          <p className="mb-4 inline-flex items-center rounded-full border border-slate-700 bg-slate-900/80 px-3 py-1 text-xs uppercase tracking-widest text-slate-300">
+            Fintech resilience for revenue teams
+          </p>
+          <h1 className="text-4xl font-semibold leading-tight text-white sm:text-5xl">
+            Backup payment processors for the day Stripe says “account suspended.”
+          </h1>
+          <p className="mt-5 max-w-xl text-lg text-slate-300">
+            Stripe suspensions can hit without warning and stall cash flow immediately. This platform pre-configures Square,
+            PayPal, and manual fallback routes so your checkout stays alive while competitors go dark.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a
+              href={process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK}
+              className="inline-flex h-11 items-center rounded-md bg-emerald-500 px-5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+            >
+              Start Protection
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </a>
+            <Link href="/setup" className="inline-flex h-11 items-center rounded-md border border-slate-700 px-5 text-sm text-slate-200">
+              View Setup Workflow
+            </Link>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Problem: suspension downtime burns revenue fast</CardTitle>
+              <CardDescription>
+                Founders often lose 48 to 96 hours rebuilding payment rails after a Stripe shutdown.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm text-slate-300">
+              <p>Checkout failures spike immediately, recurring billing retries pile up, and customer trust erodes each hour.</p>
+              <p>Most teams do not have verified backup webhooks, processor priorities, or routing rules prepared beforehand.</p>
+            </CardContent>
+          </Card>
+          <PurchaseUnlockForm />
         </div>
       </section>
 
-      <section id="problem" className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-1">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <AlertOctagon className="h-5 w-5 text-[#ff9f9f]" />
-              The Problem
-            </CardTitle>
-            <CardDescription>Stripe suspensions often arrive with no lead time and no replacement rails in place.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm text-[#b7c7d8]">
-            <p>Teams lose checkout instantly, then scramble through days of onboarding, KYC, and webhook rewiring.</p>
-            <p>Every hour down means failed renewals, abandoned carts, and expensive support cleanup.</p>
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-xl">What Stripe Backup Processor handles automatically</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-lg border border-[#2c3d50] bg-[#0d141d] p-4">
-              <h3 className="font-semibold text-[#f3f8ff]">Pre-configured backup processors</h3>
-              <p className="mt-2 text-sm text-[#9eb1c3]">Connect Square and PayPal ahead of time so there is no onboarding scramble during incidents.</p>
-            </div>
-            <div className="rounded-lg border border-[#2c3d50] bg-[#0d141d] p-4">
-              <h3 className="font-semibold text-[#f3f8ff]">Real-time health monitoring</h3>
-              <p className="mt-2 text-sm text-[#9eb1c3]">Stripe webhooks are evaluated for suspension signals and routed into a deterministic failover engine.</p>
-            </div>
-            <div className="rounded-lg border border-[#2c3d50] bg-[#0d141d] p-4">
-              <h3 className="font-semibold text-[#f3f8ff]">Automatic payment routing</h3>
-              <p className="mt-2 text-sm text-[#9eb1c3]">When Stripe is unhealthy, active processor changes instantly and payment events keep flowing to your backup stack.</p>
-            </div>
-            <div className="rounded-lg border border-[#2c3d50] bg-[#0d141d] p-4">
-              <h3 className="font-semibold text-[#f3f8ff]">Operator visibility</h3>
-              <p className="mt-2 text-sm text-[#9eb1c3]">Live dashboard shows processor status, failover history, and routing logs for audit and incident response.</p>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
-
-      <section id="pricing" className="grid gap-6 lg:grid-cols-2">
-        <Card className="border-[#3a4e62] bg-[#121d2a]">
-          <CardHeader>
-            <CardTitle className="text-2xl">Simple pricing for continuity</CardTitle>
-            <CardDescription>One plan for SaaS and ecommerce teams that cannot afford processor downtime.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-4xl font-bold text-[#f8fbff]">
-              $19<span className="text-xl font-medium text-[#9eb1c3]">/month</span>
-            </p>
-            <ul className="space-y-2 text-sm text-[#b7c7d8]">
-              <li>Stripe suspension monitoring via secure webhook ingestion</li>
-              <li>Square + PayPal backup processor configuration with priority control</li>
-              <li>Automatic failover and Stripe recovery routing</li>
-              <li>Dashboard access for your team with cookie-based purchase gate</li>
-            </ul>
-            <LemonCheckout checkoutUrl={checkoutUrl} />
-          </CardContent>
-        </Card>
-
+      <section className="mx-auto mt-14 grid max-w-6xl gap-4 px-6 md:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">Best fit customers</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlert className="h-4 w-4 text-rose-300" />
+              Risk Monitoring
+            </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4 text-sm text-[#b7c7d8]">
-            <p>SaaS founders and ecommerce operators doing at least $10K monthly volume through Stripe.</p>
-            <p>Especially useful for marketplaces, international payment flows, and crypto-adjacent businesses with elevated account review risk.</p>
-            <p>
-              Teams use this as a revenue insurance layer: configure backups once, then rely on automatic routing when risk events happen.
-            </p>
+          <CardContent className="text-sm text-slate-300">
+            Stripe account health events are tracked continuously so early warning signs trigger before revenue stops.
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Bolt className="h-4 w-4 text-amber-300" />
+              Instant Routing
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-slate-300">
+            Backup processor priorities are pre-ordered. Failover executes immediately with no on-call engineer required.
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Wallet className="h-4 w-4 text-emerald-300" />
+              Transaction Continuity
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-slate-300">
+            Existing checkout flows keep processing through alternate providers while Stripe access is under review.
           </CardContent>
         </Card>
       </section>
 
-      <section id="faq" className="space-y-5">
-        <h2 className="text-3xl font-bold text-[#f8fbff]">FAQ</h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          {faq.map((item) => (
+      <section className="mx-auto mt-16 max-w-6xl px-6">
+        <Card className="border-emerald-500/30 bg-gradient-to-r from-emerald-500/8 via-slate-900/80 to-slate-900/80">
+          <CardHeader>
+            <CardTitle className="text-3xl">Pricing</CardTitle>
+            <CardDescription className="text-slate-300">
+              One plan for teams that cannot afford payment downtime.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="text-4xl font-semibold text-white">$19/month</p>
+              <p className="mt-2 max-w-lg text-sm text-slate-300">
+                Includes Stripe health monitoring, webhook orchestration, backup processor management, and automatic failover routing.
+              </p>
+            </div>
+            <a
+              href={process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK}
+              className="inline-flex h-11 items-center rounded-md bg-emerald-500 px-6 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
+            >
+              Buy via Stripe
+            </a>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="mx-auto mt-16 max-w-6xl px-6">
+        <h2 className="text-2xl font-semibold text-white">FAQ</h2>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          {faqItems.map((item) => (
             <Card key={item.question}>
               <CardHeader>
-                <CardTitle className="text-lg">{item.question}</CardTitle>
+                <CardTitle className="text-base">{item.question}</CardTitle>
               </CardHeader>
-              <CardContent>
-                <p className="text-sm text-[#b7c7d8]">{item.answer}</p>
-              </CardContent>
+              <CardContent className="text-sm text-slate-300">{item.answer}</CardContent>
             </Card>
           ))}
         </div>

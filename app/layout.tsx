@@ -1,74 +1,37 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, IBM_Plex_Mono } from "next/font/google";
-import Script from "next/script";
-
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-display",
-  weight: ["400", "500", "600", "700"]
-});
-
-const plexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-  weight: ["400", "500", "600"]
-});
-
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "https://stripe-backup-processor.com"),
-  title: {
-    default: "Stripe Backup Processor",
-    template: "%s | Stripe Backup Processor"
-  },
+  title: "Stripe Backup Processor | Zero-Downtime Payment Failover",
   description:
-    "Backup payment processor for Stripe account suspensions. Automatically switch to Square or PayPal and keep payment flow alive without manual firefighting.",
+    "Stripe Backup Processor pre-configures Square and PayPal failover, monitors Stripe account health, and switches routing instantly when suspension risk appears.",
   keywords: [
-    "Stripe suspension backup",
+    "stripe suspension backup",
     "payment processor failover",
-    "Square backup",
-    "PayPal backup",
-    "fintech reliability",
-    "revenue continuity"
+    "stripe contingency plan",
+    "square paypal backup routing"
   ],
   openGraph: {
     title: "Stripe Backup Processor",
     description:
-      "Automatically fail over from Stripe to pre-configured backup processors the moment account health degrades.",
+      "Prevent revenue blackouts by pre-arming backup payment processors and auto-switching when Stripe health degrades.",
     type: "website",
-    images: [
-      {
-        url: "/opengraph-image",
-        width: 1200,
-        height: 630,
-        alt: "Stripe Backup Processor"
-      }
-    ]
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Stripe Backup Processor",
-    description:
-      "Deploy instant payment failover for Stripe suspensions. Keep checkout online with Square and PayPal backups.",
-    images: ["/opengraph-image"]
-  },
-  alternates: {
-    canonical: "/"
+    url: "https://stripe-backup-processor.com",
+    siteName: "Stripe Backup Processor"
   },
   robots: {
     index: true,
     follow: true
+  },
+  alternates: {
+    canonical: "/"
   }
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className={`${spaceGrotesk.variable} ${plexMono.variable} bg-[#0d1117] text-[#f3f8ff] antialiased`}>
-        <Script src="https://app.lemonsqueezy.com/js/lemon.js" strategy="afterInteractive" />
-        {children}
-      </body>
+    <html lang="en" className="dark" suppressHydrationWarning>
+      <body className="min-h-screen bg-[#0d1117] text-slate-100 antialiased">{children}</body>
     </html>
   );
 }
