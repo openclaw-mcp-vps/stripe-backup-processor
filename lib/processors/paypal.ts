@@ -1,34 +1,38 @@
-import type { ProcessorCredentials, ProcessorHealthCheck } from "@/types/processors";
+export interface PayPalSetupPayload {
+  clientId: string;
+  clientSecret: string;
+  environment: "sandbox" | "live";
+}
 
-export async function checkPayPalProcessorHealth(credentials: ProcessorCredentials): Promise<ProcessorHealthCheck> {
-  if (!credentials.clientId || !credentials.clientSecret) {
-    return {
-      status: "unconfigured",
-      details: "Missing PayPal client ID or client secret"
-    };
+export function validatePayPalSetup(input: Partial<PayPalSetupPayload>) {
+  const errors: string[] = [];
+
+  if (!input.clientId || input.clientId.length < 10) {
+    errors.push("PayPal client ID is missing or invalid.");
   }
 
-  try {
-    const sdk = (await import("@paypal/checkout-server-sdk")) as {
-      core: {
-        SandboxEnvironment: new (clientId: string, clientSecret: string) => unknown;
-        LiveEnvironment: new (clientId: string, clientSecret: string) => unknown;
-        PayPalHttpClient: new (environment: unknown) => unknown;
-      };
-    };
-
-    const EnvironmentClass = process.env.NODE_ENV === "production" ? sdk.core.LiveEnvironment : sdk.core.SandboxEnvironment;
-    const environment = new EnvironmentClass(credentials.clientId, credentials.clientSecret);
-    new sdk.core.PayPalHttpClient(environment);
-
-    return {
-      status: "online",
-      details: "PayPal backup credentials are valid"
-    };
-  } catch {
-    return {
-      status: "degraded",
-      details: "PayPal SDK initialized with warnings; credentials still stored"
-    };
+  if (!input.clientSecret || input.clientSecret.length < 10) {
+    errors.push("PayPal client secret is missing or invalid.");
   }
+
+  if (!input.environment || !["sandbox", "live"].includes(input.environment)) {
+    errors.push("PayPal environment must be sandbox or live.");
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors
+  };
+}
+
+export function createPayPalClient(config: PayPalSetupPayload) {
+  return {
+    provider: "paypal",
+    environment: config.environment,
+    clientFingerprint: `${config.clientId.slice(0, 6)}...`
+  };
+}
+
+export function summarizePayPalConfig(config: PayPalSetupPayload) {
+  return `PayPal ${config.environment} mode`;
 }

@@ -1,237 +1,224 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Save, Server } from "lucide-react";
+import type { ProcessorConfig } from "@/types/state";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { maskSecret, toTitleCase } from "@/lib/utils";
-import type { ProcessorConfig } from "@/types/processors";
-
-const formSchema = z.object({
-  type: z.enum(["stripe", "square", "paypal"]),
-  name: z.string().min(2),
-  priority: z.coerce.number().int().min(1).max(20),
+const setupSchema = z.object({
+  name: z.enum(["square", "paypal", "adyen"]),
+  priority: z.coerce.number().int().min(1).max(4),
   enabled: z.boolean(),
-  apiKey: z.string().optional(),
-  accessToken: z.string().optional(),
-  clientId: z.string().optional(),
-  clientSecret: z.string().optional(),
-  locationId: z.string().optional(),
-  webhookSecret: z.string().optional()
+  environment: z.string().min(2),
+  keyOne: z.string().min(3),
+  keyTwo: z.string().min(3)
 });
 
-type FormValues = z.infer<typeof formSchema>;
+type SetupValues = z.infer<typeof setupSchema>;
 
 interface ProcessorSetupProps {
   initialProcessors: ProcessorConfig[];
 }
 
 export function ProcessorSetup({ initialProcessors }: ProcessorSetupProps) {
-  const [processors, setProcessors] = useState<ProcessorConfig[]>(initialProcessors);
-  const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [processors, setProcessors] = useState(initialProcessors);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
+  const form = useForm<SetupValues>({
+    resolver: zodResolver(setupSchema),
     defaultValues: {
-      type: "square",
-      name: "",
-      priority: processors.length + 1,
+      name: "square",
+      priority: 1,
       enabled: true,
-      apiKey: "",
-      accessToken: "",
-      clientId: "",
-      clientSecret: "",
-      locationId: "",
-      webhookSecret: ""
+      environment: "sandbox",
+      keyOne: "",
+      keyTwo: ""
     }
   });
 
-  const sortedProcessors = useMemo(
-    () => [...processors].sort((a, b) => a.priority - b.priority),
-    [processors]
-  );
+  const selectedName = form.watch("name");
 
-  const refreshProcessors = async () => {
-    const response = await fetch("/api/processors", { method: "GET" });
-    const payload = (await response.json()) as { processors: ProcessorConfig[] };
-    setProcessors(payload.processors);
-  };
+  const fieldLabels = useMemo(() => {
+    if (selectedName === "square") {
+      return {
+        keyOne: "Access Token",
+        keyTwo: "Location ID",
+        envLabel: "sandbox or production"
+      };
+    }
 
-  const onSubmit = form.handleSubmit(async (values) => {
-    setSubmitting(true);
-    setMessage(null);
+    if (selectedName === "paypal") {
+      return {
+        keyOne: "Client ID",
+        keyTwo: "Client Secret",
+        envLabel: "sandbox or live"
+      };
+    }
 
-    const response = await fetch("/api/processors", {
+    return {
+      keyOne: "API Key",
+      keyTwo: "Merchant Account",
+      envLabel: "test or live"
+    };
+  }, [selectedName]);
+
+  async function onSubmit(values: SetupValues) {
+    setStatusMessage(null);
+    setError(null);
+
+    const metadata: Record<string, string> = {
+      environment: values.environment
+    };
+
+    if (values.name === "square") {
+      metadata.accessToken = values.keyOne;
+      metadata.locationId = values.keyTwo;
+    }
+
+    if (values.name === "paypal") {
+      metadata.clientId = values.keyOne;
+      metadata.clientSecret = values.keyTwo;
+    }
+
+    if (values.name === "adyen") {
+      metadata.apiKey = values.keyOne;
+      metadata.merchantAccount = values.keyTwo;
+    }
+
+    const response = await fetch("/api/processors/setup", {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        type: values.type,
         name: values.name,
         priority: values.priority,
         enabled: values.enabled,
-        credentials: {
-          apiKey: values.apiKey,
-          accessToken: values.accessToken,
-          clientId: values.clientId,
-          clientSecret: values.clientSecret,
-          locationId: values.locationId,
-          webhookSecret: values.webhookSecret
-        }
+        metadata
       })
     });
 
+    const payload = (await response.json()) as {
+      message?: string;
+      error?: string;
+      details?: string[];
+      processors?: ProcessorConfig[];
+    };
+
     if (!response.ok) {
-      const payload = (await response.json()) as { error?: string };
-      setMessage(payload.error ?? "Failed to save processor.");
-      setSubmitting(false);
+      setError(payload.error ?? payload.details?.join(" ") ?? "Processor setup failed.");
       return;
     }
 
-    await refreshProcessors();
-    setMessage("Processor saved. Failover priority table updated.");
-    form.reset({
-      ...values,
-      name: "",
-      apiKey: "",
-      accessToken: "",
-      clientId: "",
-      clientSecret: "",
-      locationId: "",
-      webhookSecret: "",
-      priority: processors.length + 1
-    });
-    setSubmitting(false);
-  });
-
-  const remove = async (id: string) => {
-    const response = await fetch(`/api/processors?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (response.ok) {
-      await refreshProcessors();
-      setMessage("Processor removed.");
+    setStatusMessage(payload.message ?? "Processor updated.");
+    if (payload.processors) {
+      setProcessors(payload.processors);
     }
-  };
+  }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Processor Configuration</CardTitle>
-        <CardDescription>
-          Add and prioritize backup processors now so failover can route instantly during Stripe incidents.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <form className="grid gap-4 lg:grid-cols-2" onSubmit={onSubmit}>
-          <div className="space-y-2">
-            <label className="text-sm text-[#9eb1c3]" htmlFor="processor-type">
-              Processor
-            </label>
-            <select
-              id="processor-type"
-              className="h-10 w-full rounded-md border border-[#2a3a4d] bg-[#0f1620] px-3 text-sm"
-              {...form.register("type")}
-            >
-              <option value="stripe">Stripe</option>
-              <option value="square">Square</option>
-              <option value="paypal">PayPal</option>
-            </select>
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm text-[#9eb1c3]" htmlFor="processor-name">
-              Display Name
-            </label>
-            <Input id="processor-name" placeholder="Square Backup #1" {...form.register("name")} />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm text-[#9eb1c3]" htmlFor="priority">
-              Priority (1 = first)
-            </label>
-            <Input id="priority" type="number" min={1} max={20} {...form.register("priority")} />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm text-[#9eb1c3]" htmlFor="accessToken">
-              Access Token / API Key
-            </label>
-            <Input id="accessToken" placeholder="Live token" {...form.register("accessToken")} />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm text-[#9eb1c3]" htmlFor="apiKey">
-              Stripe API Key (optional)
-            </label>
-            <Input id="apiKey" placeholder="sk_live_..." {...form.register("apiKey")} />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm text-[#9eb1c3]" htmlFor="clientId">
-              Client ID
-            </label>
-            <Input id="clientId" placeholder="PayPal client id" {...form.register("clientId")} />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm text-[#9eb1c3]" htmlFor="clientSecret">
-              Client Secret
-            </label>
-            <Input id="clientSecret" placeholder="PayPal client secret" {...form.register("clientSecret")} />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm text-[#9eb1c3]" htmlFor="locationId">
-              Location ID
-            </label>
-            <Input id="locationId" placeholder="Square location" {...form.register("locationId")} />
-          </div>
-          <div className="space-y-2 lg:col-span-2">
-            <label className="text-sm text-[#9eb1c3]" htmlFor="webhookSecret">
-              Webhook Secret (optional)
-            </label>
-            <Input id="webhookSecret" placeholder="Processor-specific webhook secret" {...form.register("webhookSecret")} />
-          </div>
-          <label className="flex items-center gap-2 text-sm text-[#9eb1c3] lg:col-span-2">
-            <input type="checkbox" className="h-4 w-4" {...form.register("enabled")} />
-            Enable this processor for automatic failover
-          </label>
-          <div className="lg:col-span-2">
-            <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
-              {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />} Save Processor
-            </Button>
-          </div>
-        </form>
+    <section className="rounded-2xl border border-[#263040] bg-[#111827]/80 p-6">
+      <div className="mb-5">
+        <h2 className="text-xl font-semibold">Backup Processor Setup</h2>
+        <p className="mt-1 text-sm text-[#9fb0c3]">
+          Store backup credentials and order failover priority before risk events happen.
+        </p>
+      </div>
 
-        {message ? <p className="text-sm text-[#88edc3]">{message}</p> : null}
+      <form className="grid gap-4 md:grid-cols-2" onSubmit={form.handleSubmit(onSubmit)}>
+        <label className="space-y-1 text-sm text-[#9fb0c3]">
+          Processor
+          <select
+            className="w-full rounded-lg border border-[#334155] bg-[#0d1117] px-3 py-2 text-[#e6edf3]"
+            {...form.register("name")}
+          >
+            <option value="square">Square</option>
+            <option value="paypal">PayPal</option>
+            <option value="adyen">Adyen</option>
+          </select>
+        </label>
 
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-[#9eb1c3]">Configured Processors</h3>
-          {sortedProcessors.map((processor) => (
-            <div key={processor.id} className="flex flex-col gap-3 rounded-lg border border-[#2b3b4c] bg-[#0e1520] p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-[#f3f8ff]">{processor.name}</span>
-                  <Badge variant={processor.status === "online" ? "success" : processor.status === "degraded" ? "warning" : "outline"}>
-                    {toTitleCase(processor.status)}
-                  </Badge>
-                  <Badge variant="outline">{toTitleCase(processor.type)}</Badge>
-                  <Badge variant="outline">Priority {processor.priority}</Badge>
-                </div>
-                <p className="text-xs text-[#90a6b9]">
-                  Token: {maskSecret(processor.credentials.accessToken || processor.credentials.apiKey)} · Client ID:{" "}
-                  {maskSecret(processor.credentials.clientId)}
-                </p>
-              </div>
-              {processor.id !== "stripe-primary" ? (
-                <Button variant="outline" size="sm" onClick={() => remove(processor.id)}>
-                  <Trash2 className="mr-2 h-4 w-4" /> Remove
-                </Button>
-              ) : null}
+        <label className="space-y-1 text-sm text-[#9fb0c3]">
+          Priority (1 is first fallback)
+          <input
+            type="number"
+            min={1}
+            max={4}
+            className="w-full rounded-lg border border-[#334155] bg-[#0d1117] px-3 py-2 text-[#e6edf3]"
+            {...form.register("priority")}
+          />
+        </label>
+
+        <label className="space-y-1 text-sm text-[#9fb0c3]">
+          Environment ({fieldLabels.envLabel})
+          <input
+            type="text"
+            className="w-full rounded-lg border border-[#334155] bg-[#0d1117] px-3 py-2 text-[#e6edf3]"
+            {...form.register("environment")}
+          />
+        </label>
+
+        <label className="space-y-1 text-sm text-[#9fb0c3]">
+          {fieldLabels.keyOne}
+          <input
+            type="text"
+            className="w-full rounded-lg border border-[#334155] bg-[#0d1117] px-3 py-2 text-[#e6edf3]"
+            {...form.register("keyOne")}
+          />
+        </label>
+
+        <label className="space-y-1 text-sm text-[#9fb0c3] md:col-span-2">
+          {fieldLabels.keyTwo}
+          <input
+            type="text"
+            className="w-full rounded-lg border border-[#334155] bg-[#0d1117] px-3 py-2 text-[#e6edf3]"
+            {...form.register("keyTwo")}
+          />
+        </label>
+
+        <label className="inline-flex items-center gap-2 text-sm text-[#9fb0c3] md:col-span-2">
+          <input type="checkbox" className="h-4 w-4" {...form.register("enabled")} />
+          Enabled and eligible for failover
+        </label>
+
+        <button
+          type="submit"
+          disabled={form.formState.isSubmitting}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#00c2a8] px-4 py-2.5 font-semibold text-[#052d27] transition hover:bg-[#18d6bd] disabled:opacity-60 md:col-span-2"
+        >
+          <Save className="h-4 w-4" />
+          Save Backup Processor
+        </button>
+      </form>
+
+      {error ? <p className="mt-3 text-sm text-[#ff6b6b]">{error}</p> : null}
+      {statusMessage ? <p className="mt-3 text-sm text-[#7ee787]">{statusMessage}</p> : null}
+
+      <div className="mt-6 space-y-2">
+        <h3 className="text-sm font-medium text-[#d7e1ec]">Configured processors</h3>
+        {processors.map((processor) => (
+          <article
+            key={processor.name}
+            className="flex items-start justify-between rounded-lg border border-[#2c3647] bg-[#0f1622] p-3 text-sm"
+          >
+            <div>
+              <p className="font-semibold uppercase tracking-wide text-[#e6edf3]">{processor.name}</p>
+              <p className="text-[#9fb0c3]">{processor.configSummary}</p>
             </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+            <div className="text-right text-xs text-[#9fb0c3]">
+              <p>Priority {processor.priority}</p>
+              <p>{processor.enabled ? "Enabled" : "Disabled"}</p>
+              <p className="mt-1 inline-flex items-center gap-1 text-[#7ee787]">
+                <Server className="h-3.5 w-3.5" />
+                {new Date(processor.configuredAt).toLocaleDateString()}
+              </p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }

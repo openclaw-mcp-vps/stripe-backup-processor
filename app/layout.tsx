@@ -1,37 +1,57 @@
 import type { Metadata } from "next";
+import { IBM_Plex_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space-grotesk",
+  subsets: ["latin"]
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  variable: "--font-ibm-plex-mono",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"]
+});
+
 export const metadata: Metadata = {
-  title: "Stripe Backup Processor | Zero-Downtime Payment Failover",
+  metadataBase: new URL("https://stripe-backup-processor.com"),
+  title: "Stripe Backup Processor | Instant Failover to Square, PayPal, and Adyen",
   description:
-    "Stripe Backup Processor pre-configures Square and PayPal failover, monitors Stripe account health, and switches routing instantly when suspension risk appears.",
+    "Prevent revenue loss from Stripe suspensions with automated backup processor setup, webhook continuity, and instant payment routing failover.",
   keywords: [
-    "stripe suspension backup",
+    "Stripe suspension backup",
     "payment processor failover",
-    "stripe contingency plan",
-    "square paypal backup routing"
+    "Square fallback",
+    "PayPal fallback",
+    "SaaS payment resilience",
+    "fintech tools"
   ],
   openGraph: {
     title: "Stripe Backup Processor",
     description:
-      "Prevent revenue blackouts by pre-arming backup payment processors and auto-switching when Stripe health degrades.",
-    type: "website",
+      "Pre-configure backup processors and switch payment routing instantly when Stripe account risk appears.",
     url: "https://stripe-backup-processor.com",
-    siteName: "Stripe Backup Processor"
+    siteName: "Stripe Backup Processor",
+    type: "website"
   },
-  robots: {
-    index: true,
-    follow: true
-  },
-  alternates: {
-    canonical: "/"
+  twitter: {
+    card: "summary_large_image",
+    title: "Stripe Backup Processor",
+    description:
+      "Stripe suspensions can freeze revenue overnight. Route to a live backup processor in seconds."
   }
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
-      <body className="min-h-screen bg-[#0d1117] text-slate-100 antialiased">{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <body className={`${spaceGrotesk.variable} ${ibmPlexMono.variable} font-[family-name:var(--font-space-grotesk)]`}>
+        {children}
+      </body>
     </html>
   );
 }

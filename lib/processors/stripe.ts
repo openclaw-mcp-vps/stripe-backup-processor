@@ -1,83 +1,82 @@
 import Stripe from "stripe";
+import type { StripeHealthStatus } from "@/types/state";
 
-import type { AccountHealth, ProcessorCredentials, ProcessorHealthCheck } from "@/types/processors";
+const stripe = new Stripe("sk_test_placeholder");
 
-export interface StripeHealthSignal {
-  status: AccountHealth;
+const suspensionEventTypes = new Set([
+  "account.application.deauthorized",
+  "account.external_account.deleted",
+  "account.updated"
+]);
+
+export function constructStripeEvent(payload: string, signature: string, secret: string) {
+  return stripe.webhooks.constructEvent(payload, signature, secret);
+}
+
+export function classifyStripeEvent(event: Stripe.Event): {
+  status: StripeHealthStatus;
   reason: string;
-}
-
-export function createStripeClient() {
-  const apiKey = process.env.STRIPE_SECRET_KEY;
-  if (!apiKey) return null;
-
-  return new Stripe(apiKey, {
-    apiVersion: "2025-08-27.basil"
-  });
-}
-
-export function verifyStripeWebhook(payload: string, signature: string, secret: string) {
-  const client = createStripeClient();
-  if (!client) {
-    throw new Error("STRIPE_SECRET_KEY is missing; cannot verify stripe signature.");
-  }
-
-  return client.webhooks.constructEvent(payload, signature, secret);
-}
-
-export function inferStripeHealthFromEvent(event: Stripe.Event): StripeHealthSignal | null {
+  signal: string;
+} {
   if (event.type === "account.application.deauthorized") {
     return {
       status: "suspended",
-      reason: "Stripe application authorization was revoked."
+      reason: "Stripe app authorization was removed",
+      signal: "account.application.deauthorized"
     };
   }
 
   if (event.type === "account.updated") {
     const account = event.data.object as Stripe.Account;
+
     if (!account.charges_enabled || !account.payouts_enabled) {
       return {
         status: "suspended",
-        reason: "Stripe account has charges or payouts disabled."
+        reason: "Stripe account has charges or payouts disabled",
+        signal: "account.updated:charges_or_payouts_disabled"
+      };
+    }
+
+    const requirementsDue = account.requirements?.currently_due?.length ?? 0;
+    if (requirementsDue > 0) {
+      return {
+        status: "degraded",
+        reason: `Stripe has ${requirementsDue} open compliance requirement(s)`,
+        signal: "account.updated:requirements_due"
       };
     }
 
     return {
       status: "healthy",
-      reason: "Stripe account update indicates charges and payouts are enabled."
+      reason: "Stripe account status is healthy",
+      signal: "account.updated:healthy"
     };
-  }
-
-  if (event.type === "capability.updated") {
-    const capability = event.data.object as Stripe.Capability;
-    if (capability.status !== "active") {
-      return {
-        status: "degraded",
-        reason: `Stripe capability ${capability.id} moved to ${capability.status}.`
-      };
-    }
   }
 
   if (event.type === "payment_intent.payment_failed") {
     return {
       status: "degraded",
-      reason: "Spike in payment failures detected on Stripe."
-    };
-  }
-
-  return null;
-}
-
-export async function checkStripeProcessorHealth(credentials: ProcessorCredentials): Promise<ProcessorHealthCheck> {
-  if (!credentials.apiKey && !process.env.STRIPE_SECRET_KEY) {
-    return {
-      status: "unconfigured",
-      details: "Missing Stripe API key"
+      reason: "Elevated payment failures detected",
+      signal: "payment_intent.payment_failed"
     };
   }
 
   return {
-    status: "online",
-    details: "Stripe credentials are configured"
+    status: "healthy",
+    reason: "No suspension indicators in event",
+    signal: event.type
   };
+}
+
+export function isSuspensionSignal(event: Stripe.Event) {
+  if (!suspensionEventTypes.has(event.type)) {
+    return false;
+  }
+
+  if (event.type === "account.updated") {
+    const account = event.data.object as Stripe.Account;
+    return !account.charges_enabled || !account.payouts_enabled;
+  }
+
+  return true;
 }

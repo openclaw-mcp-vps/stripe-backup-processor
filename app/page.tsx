@@ -1,175 +1,134 @@
 import Link from "next/link";
-import { ArrowRight, Bolt, ShieldAlert, Wallet } from "lucide-react";
-import { cookies } from "next/headers";
-
-import { PurchaseUnlockForm } from "@/components/PurchaseUnlockForm";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ACCESS_COOKIE_NAME, hasPaidAccess } from "@/lib/access-control";
+import { ArrowRight, Bolt, Clock3, ShieldAlert, SwitchCamera, Wallet } from "lucide-react";
+import { PurchaseUnlock } from "@/components/PurchaseUnlock";
 
 const faqItems = [
   {
-    question: "How does failover activate when Stripe risk appears?",
+    question: "How fast does failover happen after a Stripe suspension?",
     answer:
-      "Stripe webhooks stream into the monitor every few seconds. If suspension or degraded account signals are detected, routing immediately shifts to your highest-priority ready backup processor."
+      "The system marks Stripe as suspended as soon as a suspension signal arrives via webhook or health-check failure threshold, then reroutes checkout traffic to your highest-priority healthy backup processor in under one minute."
   },
   {
-    question: "Do I need to manually reconfigure checkout during an incident?",
+    question: "Can I choose which processor gets traffic first?",
     answer:
-      "No. You pre-register backup processor credentials, webhook targets, and routing priority once. During an incident the router follows that plan automatically."
+      "Yes. You can rank Square, PayPal, and Adyen in fallback order and switch manually at any time from the dashboard."
   },
   {
-    question: "Who is this built for?",
+    question: "What happens to webhook events during failover?",
     answer:
-      "Founders and e-commerce operators processing more than $10K monthly through Stripe, especially marketplace, cross-border, and compliance-sensitive businesses."
+      "Webhook continuity is preserved by normalizing processor events into a shared transaction feed, so downstream fulfillment and analytics keep running."
   },
   {
-    question: "What does the $19/mo include?",
+    question: "Who gets the most value from this tool?",
     answer:
-      "Continuous Stripe health checks, backup processor orchestration, route simulation, and operational dashboard access for your team."
+      "SaaS founders and ecommerce teams processing at least $10k/month through Stripe, especially in elevated-risk verticals where account reviews are more frequent."
   }
 ];
 
-export default async function HomePage() {
-  const cookieStore = await cookies();
-  const accessEmail = cookieStore.get(ACCESS_COOKIE_NAME)?.value;
-  const unlocked = accessEmail ? await hasPaidAccess(accessEmail) : false;
+export default function LandingPage() {
+  const paymentLink = process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK;
 
   return (
-    <main className="pb-20">
-      <section className="mx-auto max-w-6xl px-6 pt-10 sm:pt-14">
-        <nav className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 backdrop-blur">
-          <p className="text-sm font-semibold tracking-wide text-slate-200">stripe-backup-processor</p>
-          <div className="flex items-center gap-2">
-            {unlocked ? (
-              <Link href="/dashboard">
-                <Button size="sm">Open Dashboard</Button>
-              </Link>
-            ) : null}
-            <a
-              href={process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK}
-              className="inline-flex h-9 items-center rounded-md bg-emerald-500 px-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
-            >
-              Buy for $19/mo
-            </a>
-          </div>
-        </nav>
+    <main className="mx-auto max-w-6xl px-6 pb-24 pt-10 md:px-10 lg:px-12">
+      <header className="mb-14 flex flex-col gap-6 rounded-3xl border border-[#263040] bg-gradient-to-br from-[#111827] via-[#101925] to-[#0d1117] p-8 md:p-12">
+        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[#2f3f57] bg-[#0e1724] px-3 py-1 text-xs tracking-wide text-[#9fb0c3]">
+          <ShieldAlert className="h-3.5 w-3.5 text-[#ff6b6b]" />
+          Backup payment processor for Stripe account suspensions
+        </div>
+        <h1 className="max-w-4xl text-4xl font-semibold leading-tight md:text-6xl">
+          Keep revenue online when Stripe goes down.
+        </h1>
+        <p className="max-w-3xl text-lg leading-relaxed text-[#9fb0c3] md:text-xl">
+          Stripe Backup Processor pre-configures Square, PayPal, and Adyen before you need them.
+          When suspension risk appears, routing switches automatically so customers keep paying and your
+          business avoids checkout downtime.
+        </p>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <a
+            href={paymentLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#00c2a8] px-5 py-3 text-base font-semibold text-[#052d27] transition hover:bg-[#18d6bd]"
+          >
+            Start Protection for $19/mo
+            <ArrowRight className="h-4 w-4" />
+          </a>
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center justify-center rounded-xl border border-[#334155] bg-[#0d1117] px-5 py-3 text-base font-medium text-[#d7e1ec] transition hover:border-[#4a5f7d]"
+          >
+            Open Dashboard
+          </Link>
+        </div>
+        <p className="text-sm text-[#7f8ea3]">
+          Hosted checkout powered by Stripe Payment Links. No sales call required.
+        </p>
+      </header>
+
+      <section className="mb-14 grid gap-5 md:grid-cols-3">
+        <article className="rounded-2xl border border-[#263040] bg-[#111827]/70 p-6">
+          <Clock3 className="mb-3 h-5 w-5 text-[#00c2a8]" />
+          <h2 className="mb-2 text-lg font-semibold">Problem: suspensions are instant</h2>
+          <p className="text-sm leading-relaxed text-[#9fb0c3]">
+            Teams often lose 24-72 hours rebuilding payment rails during Stripe account reviews. In that gap,
+            trial upgrades, renewals, and checkout conversions drop to zero.
+          </p>
+        </article>
+        <article className="rounded-2xl border border-[#263040] bg-[#111827]/70 p-6">
+          <SwitchCamera className="mb-3 h-5 w-5 text-[#00c2a8]" />
+          <h2 className="mb-2 text-lg font-semibold">Solution: pre-wired failover</h2>
+          <p className="text-sm leading-relaxed text-[#9fb0c3]">
+            We keep backup processors connected, webhook endpoints primed, and routing rules ready so failover
+            is policy-driven rather than emergency engineering.
+          </p>
+        </article>
+        <article className="rounded-2xl border border-[#263040] bg-[#111827]/70 p-6">
+          <Wallet className="mb-3 h-5 w-5 text-[#00c2a8]" />
+          <h2 className="mb-2 text-lg font-semibold">Outcome: transaction continuity</h2>
+          <p className="text-sm leading-relaxed text-[#9fb0c3]">
+            Your checkout stays live, webhooks keep flowing, and subscriptions continue collecting while Stripe
+            account status is resolved.
+          </p>
+        </article>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-8 px-6 pt-12 lg:grid-cols-[1.1fr_0.9fr] lg:pt-20">
-        <div>
-          <p className="mb-4 inline-flex items-center rounded-full border border-slate-700 bg-slate-900/80 px-3 py-1 text-xs uppercase tracking-widest text-slate-300">
-            Fintech resilience for revenue teams
+      <section className="mb-14 grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+        <div className="rounded-2xl border border-[#263040] bg-[#111827]/70 p-6 md:p-8">
+          <h3 className="mb-2 text-2xl font-semibold">What you get at $19/mo</h3>
+          <p className="mb-6 text-sm leading-relaxed text-[#9fb0c3]">
+            Built for SaaS and ecommerce teams processing $10k+ monthly through Stripe, especially in
+            marketplace, international, and risk-sensitive categories.
           </p>
-          <h1 className="text-4xl font-semibold leading-tight text-white sm:text-5xl">
-            Backup payment processors for the day Stripe says “account suspended.”
-          </h1>
-          <p className="mt-5 max-w-xl text-lg text-slate-300">
-            Stripe suspensions can hit without warning and stall cash flow immediately. This platform pre-configures Square,
-            PayPal, and manual fallback routes so your checkout stays alive while competitors go dark.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a
-              href={process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK}
-              className="inline-flex h-11 items-center rounded-md bg-emerald-500 px-5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
-            >
-              Start Protection
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </a>
-            <Link href="/setup" className="inline-flex h-11 items-center rounded-md border border-slate-700 px-5 text-sm text-slate-200">
-              View Setup Workflow
-            </Link>
-          </div>
+          <ul className="space-y-3 text-sm text-[#c9d4e2]">
+            <li className="flex items-start gap-2">
+              <Bolt className="mt-0.5 h-4 w-4 text-[#00c2a8]" />
+              Automatic Stripe health monitoring with suspension signal detection
+            </li>
+            <li className="flex items-start gap-2">
+              <Bolt className="mt-0.5 h-4 w-4 text-[#00c2a8]" />
+              Backup setup for Square, PayPal, and Adyen with routing priority controls
+            </li>
+            <li className="flex items-start gap-2">
+              <Bolt className="mt-0.5 h-4 w-4 text-[#00c2a8]" />
+              Processor switch API for instant failover and manual override
+            </li>
+            <li className="flex items-start gap-2">
+              <Bolt className="mt-0.5 h-4 w-4 text-[#00c2a8]" />
+              Unified transaction event stream to protect downstream systems
+            </li>
+          </ul>
         </div>
+        <PurchaseUnlock />
+      </section>
 
+      <section className="rounded-2xl border border-[#263040] bg-[#111827]/70 p-6 md:p-8">
+        <h3 className="mb-5 text-2xl font-semibold">FAQ</h3>
         <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Problem: suspension downtime burns revenue fast</CardTitle>
-              <CardDescription>
-                Founders often lose 48 to 96 hours rebuilding payment rails after a Stripe shutdown.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm text-slate-300">
-              <p>Checkout failures spike immediately, recurring billing retries pile up, and customer trust erodes each hour.</p>
-              <p>Most teams do not have verified backup webhooks, processor priorities, or routing rules prepared beforehand.</p>
-            </CardContent>
-          </Card>
-          <PurchaseUnlockForm />
-        </div>
-      </section>
-
-      <section className="mx-auto mt-14 grid max-w-6xl gap-4 px-6 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldAlert className="h-4 w-4 text-rose-300" />
-              Risk Monitoring
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-slate-300">
-            Stripe account health events are tracked continuously so early warning signs trigger before revenue stops.
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Bolt className="h-4 w-4 text-amber-300" />
-              Instant Routing
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-slate-300">
-            Backup processor priorities are pre-ordered. Failover executes immediately with no on-call engineer required.
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Wallet className="h-4 w-4 text-emerald-300" />
-              Transaction Continuity
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-slate-300">
-            Existing checkout flows keep processing through alternate providers while Stripe access is under review.
-          </CardContent>
-        </Card>
-      </section>
-
-      <section className="mx-auto mt-16 max-w-6xl px-6">
-        <Card className="border-emerald-500/30 bg-gradient-to-r from-emerald-500/8 via-slate-900/80 to-slate-900/80">
-          <CardHeader>
-            <CardTitle className="text-3xl">Pricing</CardTitle>
-            <CardDescription className="text-slate-300">
-              One plan for teams that cannot afford payment downtime.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-            <div>
-              <p className="text-4xl font-semibold text-white">$19/month</p>
-              <p className="mt-2 max-w-lg text-sm text-slate-300">
-                Includes Stripe health monitoring, webhook orchestration, backup processor management, and automatic failover routing.
-              </p>
-            </div>
-            <a
-              href={process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK}
-              className="inline-flex h-11 items-center rounded-md bg-emerald-500 px-6 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
-            >
-              Buy via Stripe
-            </a>
-          </CardContent>
-        </Card>
-      </section>
-
-      <section className="mx-auto mt-16 max-w-6xl px-6">
-        <h2 className="text-2xl font-semibold text-white">FAQ</h2>
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
           {faqItems.map((item) => (
-            <Card key={item.question}>
-              <CardHeader>
-                <CardTitle className="text-base">{item.question}</CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm text-slate-300">{item.answer}</CardContent>
-            </Card>
+            <article key={item.question} className="rounded-xl border border-[#2c3647] bg-[#0f1622] p-4">
+              <h4 className="mb-2 text-base font-semibold">{item.question}</h4>
+              <p className="text-sm leading-relaxed text-[#9fb0c3]">{item.answer}</p>
+            </article>
           ))}
         </div>
       </section>

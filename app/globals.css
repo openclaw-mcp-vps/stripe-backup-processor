@@ -3,31 +3,36 @@
 :root {
   color-scheme: dark;
   --background: #0d1117;
-  --foreground: #dbe4f0;
-  --muted: #9db0c8;
-  --surface: #161b22;
-  --surface-border: #2a3442;
-  --accent: #3fb950;
-  --accent-2: #2f81f7;
-  --danger: #f85149;
+  --surface: #111827;
+  --surface-elevated: #161b22;
+  --border: #263040;
+  --text-primary: #e6edf3;
+  --text-secondary: #9fb0c3;
+  --accent: #00c2a8;
+  --accent-soft: #0f3d37;
+  --danger: #ff6b6b;
 }
 
 * {
-  box-sizing: border-box;
+  border-color: var(--border);
 }
 
 html,
 body {
   min-height: 100%;
+  background: radial-gradient(circle at 20% 0%, #152033 0%, #0d1117 40%), var(--background);
+  color: var(--text-primary);
 }
 
 body {
-  margin: 0;
-  background: radial-gradient(circle at 10% 10%, #172133 0%, #0d1117 45%) no-repeat fixed;
-  color: var(--foreground);
-  font-family: "Sora", "Avenir Next", "Segoe UI", sans-serif;
+  font-feature-settings: "rlig" 1, "calt" 1;
 }
 
 a {
   color: inherit;
+}
+
+::selection {
+  background: #1f6feb;
+  color: #ffffff;
 }

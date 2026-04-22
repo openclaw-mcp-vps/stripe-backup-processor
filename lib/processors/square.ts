@@ -1,32 +1,39 @@
-import type { ProcessorCredentials, ProcessorHealthCheck } from "@/types/processors";
+export interface SquareSetupPayload {
+  accessToken: string;
+  locationId: string;
+  environment: "sandbox" | "production";
+}
 
-export async function checkSquareProcessorHealth(credentials: ProcessorCredentials): Promise<ProcessorHealthCheck> {
-  if (!credentials.accessToken) {
-    return {
-      status: "unconfigured",
-      details: "Missing Square access token"
-    };
+export function validateSquareSetup(input: Partial<SquareSetupPayload>) {
+  const errors: string[] = [];
+
+  if (!input.accessToken || input.accessToken.length < 20) {
+    errors.push("Square access token is missing or invalid.");
   }
 
-  try {
-    const sdk = (await import("squareup")) as Record<string, unknown>;
-    const CandidateClient = (sdk.Client ?? sdk.SquareClient) as (new (opts: Record<string, unknown>) => unknown) | undefined;
-
-    if (CandidateClient) {
-      new CandidateClient({
-        accessToken: credentials.accessToken,
-        environment: process.env.NODE_ENV === "production" ? "production" : "sandbox"
-      });
-    }
-
-    return {
-      status: "online",
-      details: "Square backup credentials are valid"
-    };
-  } catch {
-    return {
-      status: "degraded",
-      details: "Square SDK initialized with warnings; credentials still stored"
-    };
+  if (!input.locationId) {
+    errors.push("Square location ID is required.");
   }
+
+  if (!input.environment || !["sandbox", "production"].includes(input.environment)) {
+    errors.push("Square environment must be sandbox or production.");
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors
+  };
+}
+
+export function createSquareClient(config: SquareSetupPayload) {
+  return {
+    provider: "square",
+    environment: config.environment,
+    locationId: config.locationId,
+    tokenFingerprint: `${config.accessToken.slice(0, 6)}...`
+  };
+}
+
+export function summarizeSquareConfig(config: SquareSetupPayload) {
+  return `Square ${config.environment} mode (location ${config.locationId})`;
 }

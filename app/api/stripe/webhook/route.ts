@@ -1,40 +1,38 @@
 import { NextResponse } from "next/server";
-
-import { processStripeWebhookPayload } from "@/lib/webhook-manager";
-
-export const runtime = "nodejs";
-
-export async function GET() {
-  return NextResponse.json({
-    endpoint: "/api/stripe/webhook",
-    message:
-      "Send Stripe account and checkout events here. On checkout.session.completed, purchases are recorded for cookie-based access unlock."
-  });
-}
+import { constructStripeEvent } from "@/lib/processors/stripe";
+import { handleStripeWebhookEvent } from "@/lib/webhooks/processor-manager";
 
 export async function POST(request: Request) {
-  const rawBody = await request.text();
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
   const signature = request.headers.get("stripe-signature");
 
-  try {
-    const result = await processStripeWebhookPayload(rawBody, signature);
-
-    return NextResponse.json({
-      received: true,
-      eventType: result.eventType,
-      status: result.status,
-      message: result.message,
-      routing: result.routing
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Invalid Stripe webhook payload.";
-
+  if (!webhookSecret) {
     return NextResponse.json(
       {
-        received: false,
-        message
+        error: "STRIPE_WEBHOOK_SECRET is not configured"
+      },
+      { status: 500 }
+    );
+  }
+
+  if (!signature) {
+    return NextResponse.json(
+      {
+        error: "Missing stripe-signature header"
       },
       { status: 400 }
     );
+  }
+
+  const payload = await request.text();
+
+  try {
+    const event = constructStripeEvent(payload, signature, webhookSecret);
+    const result = await handleStripeWebhookEvent(event);
+
+    return NextResponse.json(result, { status: 200 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Webhook verification failed";
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }
